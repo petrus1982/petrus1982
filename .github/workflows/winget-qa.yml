@@ -1,0 +1,127 @@
+name: WinGet release validation (isolated QA)
+on:
+  push:
+    branches:
+      - qa/winget-check-20261224
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [FotoSfoltimento, PDFPulito]
+    env:
+      APP: ${{ matrix.app }}
+    steps:
+      - name: Validate manifest, install and test official release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP ('pm-winget-' + $env:APP)
+          $manifest = Join-Path $root 'manifest'
+          New-Item $manifest -ItemType Directory -Force | Out-Null
+          if ($env:APP -eq 'FotoSfoltimento') {
+            [IO.File]::WriteAllBytes((Join-Path $manifest 'PietroMorena.FotoSfoltimento.installer.yaml'), [Convert]::FromBase64String('IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT1odHRwczovL2FrYS5tcy93aW5nZXQtbWFuaWZlc3QuaW5zdGFsbGVyLjEuMTAuMC5zY2hlbWEuanNvbgoKUGFja2FnZUlkZW50aWZpZXI6IFBpZXRyb01vcmVuYS5Gb3RvU2ZvbHRpbWVudG8KUGFja2FnZVZlcnNpb246IDMuMC4wCk1pbmltdW1PU1ZlcnNpb246IDEwLjAuMjIwMDAKSW5zdGFsbGVyVHlwZTogemlwClNjb3BlOiB1c2VyCkluc3RhbGxlcnM6Ci0gQXJjaGl0ZWN0dXJlOiB4NjQKICBJbnN0YWxsZXJVcmw6IGh0dHBzOi8vZ2l0aHViLmNvbS9wZXRydXMxOTgyL0ZvdG9TZm9sdGltZW50by9yZWxlYXNlcy9kb3dubG9hZC92My4wLjAvRm90b1Nmb2x0aW1lbnRvXzMuMC4wX1dpbmRvd3NfeDY0LnppcAogIEluc3RhbGxlclNoYTI1NjogOTUyOUYwMjg2QTNGRDAwOTg1M0ZBODE1RENDQ0I0Q0VCNjAyMTFCQzc3OEM5MkJBQ0Y2MjlDNDQ1NTU1RTI5QwpNYW5pZmVzdFR5cGU6IGluc3RhbGxlcgpNYW5pZmVzdFZlcnNpb246IDEuMTAuMApOZXN0ZWRJbnN0YWxsZXJUeXBlOiBwb3J0YWJsZQpOZXN0ZWRJbnN0YWxsZXJGaWxlczoKLSBSZWxhdGl2ZUZpbGVQYXRoOiBGb3RvU2ZvbHRpbWVudG8uZXhlCiAgUG9ydGFibGVDb21tYW5kQWxpYXM6IGZvdG9zZm9sdGltZW50bwo='))
+            [IO.File]::WriteAllBytes((Join-Path $manifest 'PietroMorena.FotoSfoltimento.locale.en-US.yaml'), [Convert]::FromBase64String('IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT1odHRwczovL2FrYS5tcy93aW5nZXQtbWFuaWZlc3QuZGVmYXVsdExvY2FsZS4xLjEwLjAuc2NoZW1hLmpzb24KClBhY2thZ2VJZGVudGlmaWVyOiBQaWV0cm9Nb3JlbmEuRm90b1Nmb2x0aW1lbnRvClBhY2thZ2VWZXJzaW9uOiAzLjAuMApQYWNrYWdlTG9jYWxlOiBlbi1VUwpQdWJsaXNoZXI6IFBpZXRybyBNb3JlbmEKUHVibGlzaGVyVXJsOiBodHRwczovL3BldHJ1czE5ODIuZ2l0aHViLmlvL2VuLwpQdWJsaXNoZXJTdXBwb3J0VXJsOiBodHRwczovL2dpdGh1Yi5jb20vcGV0cnVzMTk4Mi9Gb3RvU2ZvbHRpbWVudG8vaXNzdWVzClBhY2thZ2VOYW1lOiBGb3RvU2ZvbHRpbWVudG8KUGFja2FnZVVybDogaHR0cHM6Ly9wZXRydXMxOTgyLmdpdGh1Yi5pby9lbi9wcm9qZWN0cy9mb3Rvc2ZvbHRpbWVudG8vCkxpY2Vuc2U6IE1JVApTaG9ydERlc2NyaXB0aW9uOiBGaW5kIGFuZCBjb21wYXJlIGR1cGxpY2F0ZSBhbmQgc2ltaWxhciBwaG90b3Mgd2l0aCByZXZlcnNpYmxlIHF1YXJhbnRpbmUuCk1vbmlrZXI6IGZvdG9zZm9sdGltZW50bwpUYWdzOgotIHBob3RvcwotIGR1cGxpY2F0ZXMKLSBvcmdhbml6ZXIKUmVsZWFzZU5vdGVzVXJsOiBodHRwczovL2dpdGh1Yi5jb20vcGV0cnVzMTk4Mi9Gb3RvU2ZvbHRpbWVudG8vcmVsZWFzZXMvdGFnL3YzLjAuMApNYW5pZmVzdFR5cGU6IGRlZmF1bHRMb2NhbGUKTWFuaWZlc3RWZXJzaW9uOiAxLjEwLjAK'))
+            [IO.File]::WriteAllBytes((Join-Path $manifest 'PietroMorena.FotoSfoltimento.locale.it-IT.yaml'), [Convert]::FromBase64String('IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT1odHRwczovL2FrYS5tcy93aW5nZXQtbWFuaWZlc3QubG9jYWxlLjEuMTAuMC5zY2hlbWEuanNvbgoKUGFja2FnZUlkZW50aWZpZXI6IFBpZXRyb01vcmVuYS5Gb3RvU2ZvbHRpbWVudG8KUGFja2FnZVZlcnNpb246IDMuMC4wClBhY2thZ2VMb2NhbGU6IGl0LUlUClB1Ymxpc2hlcjogUGlldHJvIE1vcmVuYQpQdWJsaXNoZXJVcmw6IGh0dHBzOi8vcGV0cnVzMTk4Mi5naXRodWIuaW8vClB1Ymxpc2hlclN1cHBvcnRVcmw6IGh0dHBzOi8vZ2l0aHViLmNvbS9wZXRydXMxOTgyL0ZvdG9TZm9sdGltZW50by9pc3N1ZXMKUGFja2FnZU5hbWU6IEZvdG9TZm9sdGltZW50bwpQYWNrYWdlVXJsOiBodHRwczovL3BldHJ1czE5ODIuZ2l0aHViLmlvL3Byb2dldHRpL2ZvdG9zZm9sdGltZW50by8KTGljZW5zZTogTUlUClNob3J0RGVzY3JpcHRpb246IFRyb3ZhIGUgY29uZnJvbnRhIGZvdG9ncmFmaWUgZHVwbGljYXRlIGUgc2ltaWxpIGNvbiBxdWFyYW50ZW5hIHJldmVyc2liaWxlLgpSZWxlYXNlTm90ZXNVcmw6IGh0dHBzOi8vZ2l0aHViLmNvbS9wZXRydXMxOTgyL0ZvdG9TZm9sdGltZW50by9yZWxlYXNlcy90YWcvdjMuMC4wCk1hbmlmZXN0VHlwZTogbG9jYWxlCk1hbmlmZXN0VmVyc2lvbjogMS4xMC4wCg=='))
+            [IO.File]::WriteAllBytes((Join-Path $manifest 'PietroMorena.FotoSfoltimento.yaml'), [Convert]::FromBase64String('IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT1odHRwczovL2FrYS5tcy93aW5nZXQtbWFuaWZlc3QudmVyc2lvbi4xLjEwLjAuc2NoZW1hLmpzb24KClBhY2thZ2VJZGVudGlmaWVyOiBQaWV0cm9Nb3JlbmEuRm90b1Nmb2x0aW1lbnRvClBhY2thZ2VWZXJzaW9uOiAzLjAuMApEZWZhdWx0TG9jYWxlOiBlbi1VUwpNYW5pZmVzdFR5cGU6IHZlcnNpb24KTWFuaWZlc3RWZXJzaW9uOiAxLjEwLjAK'))
+          }
+          if ($env:APP -eq 'PDFPulito') {
+            [IO.File]::WriteAllBytes((Join-Path $manifest 'PietroMorena.PDFPulito.installer.yaml'), [Convert]::FromBase64String('IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT1odHRwczovL2FrYS5tcy93aW5nZXQtbWFuaWZlc3QuaW5zdGFsbGVyLjEuMTAuMC5zY2hlbWEuanNvbgoKUGFja2FnZUlkZW50aWZpZXI6IFBpZXRyb01vcmVuYS5QREZQdWxpdG8KUGFja2FnZVZlcnNpb246IDEuMS4wCk1pbmltdW1PU1ZlcnNpb246IDEwLjAuMTc3NjMKSW5zdGFsbGVyVHlwZTogbnVsbHNvZnQKU2NvcGU6IHVzZXIKSW5zdGFsbGVyczoKLSBBcmNoaXRlY3R1cmU6IHg2NAogIEluc3RhbGxlclVybDogaHR0cHM6Ly9naXRodWIuY29tL3BldHJ1czE5ODIvUERGUHVsaXRvL3JlbGVhc2VzL2Rvd25sb2FkL3YxLjEuMC9QREZQdWxpdG9fMS4xLjBfV2luZG93c19TZXR1cC5leGUKICBJbnN0YWxsZXJTaGEyNTY6IDgxRTY3N0M4MkIyRkIyQTRERkRBOEIwMUI2MkIyNzgwNTYyMUIwQ0E4ODVDRTBDNkRBMEQzQUVFNzIwNDhBMUYKTWFuaWZlc3RUeXBlOiBpbnN0YWxsZXIKTWFuaWZlc3RWZXJzaW9uOiAxLjEwLjAKSW5zdGFsbE1vZGVzOgotIGludGVyYWN0aXZlCi0gc2lsZW50Ci0gc2lsZW50V2l0aFByb2dyZXNzCkFwcHNBbmRGZWF0dXJlc0VudHJpZXM6Ci0gRGlzcGxheU5hbWU6IFBERlB1bGl0bwogIERpc3BsYXlWZXJzaW9uOiAxLjEuMApJbnN0YWxsZXJTd2l0Y2hlczoKICBTaWxlbnQ6IC9TCiAgU2lsZW50V2l0aFByb2dyZXNzOiAvUwo='))
+            [IO.File]::WriteAllBytes((Join-Path $manifest 'PietroMorena.PDFPulito.locale.en-US.yaml'), [Convert]::FromBase64String('IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT1odHRwczovL2FrYS5tcy93aW5nZXQtbWFuaWZlc3QuZGVmYXVsdExvY2FsZS4xLjEwLjAuc2NoZW1hLmpzb24KClBhY2thZ2VJZGVudGlmaWVyOiBQaWV0cm9Nb3JlbmEuUERGUHVsaXRvClBhY2thZ2VWZXJzaW9uOiAxLjEuMApQYWNrYWdlTG9jYWxlOiBlbi1VUwpQdWJsaXNoZXI6IFBpZXRybyBNb3JlbmEKUHVibGlzaGVyVXJsOiBodHRwczovL3BldHJ1czE5ODIuZ2l0aHViLmlvL2VuLwpQdWJsaXNoZXJTdXBwb3J0VXJsOiBodHRwczovL2dpdGh1Yi5jb20vcGV0cnVzMTk4Mi9QREZQdWxpdG8vaXNzdWVzClBhY2thZ2VOYW1lOiBQREZQdWxpdG8KUGFja2FnZVVybDogaHR0cHM6Ly9wZXRydXMxOTgyLmdpdGh1Yi5pby9lbi9wcm9qZWN0cy9wZGZwdWxpdG8vCkxpY2Vuc2U6IEFHUEwtMy4wClNob3J0RGVzY3JpcHRpb246IENsZWFuLCBjb21wcmVzcywgb3JnYW5pemUgYW5kIE9DUiBQREYgZG9jdW1lbnRzIG9mZmxpbmUuCk1vbmlrZXI6IHBkZnB1bGl0bwpUYWdzOgotIHBkZgotIG9jcgotIGRvY3VtZW50cwotIHNjYW5uaW5nClJlbGVhc2VOb3Rlc1VybDogaHR0cHM6Ly9naXRodWIuY29tL3BldHJ1czE5ODIvUERGUHVsaXRvL3JlbGVhc2VzL3RhZy92MS4xLjAKTWFuaWZlc3RUeXBlOiBkZWZhdWx0TG9jYWxlCk1hbmlmZXN0VmVyc2lvbjogMS4xMC4wCg=='))
+            [IO.File]::WriteAllBytes((Join-Path $manifest 'PietroMorena.PDFPulito.locale.it-IT.yaml'), [Convert]::FromBase64String('IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT1odHRwczovL2FrYS5tcy93aW5nZXQtbWFuaWZlc3QubG9jYWxlLjEuMTAuMC5zY2hlbWEuanNvbgoKUGFja2FnZUlkZW50aWZpZXI6IFBpZXRyb01vcmVuYS5QREZQdWxpdG8KUGFja2FnZVZlcnNpb246IDEuMS4wClBhY2thZ2VMb2NhbGU6IGl0LUlUClB1Ymxpc2hlcjogUGlldHJvIE1vcmVuYQpQdWJsaXNoZXJVcmw6IGh0dHBzOi8vcGV0cnVzMTk4Mi5naXRodWIuaW8vClB1Ymxpc2hlclN1cHBvcnRVcmw6IGh0dHBzOi8vZ2l0aHViLmNvbS9wZXRydXMxOTgyL1BERlB1bGl0by9pc3N1ZXMKUGFja2FnZU5hbWU6IFBERlB1bGl0bwpQYWNrYWdlVXJsOiBodHRwczovL3BldHJ1czE5ODIuZ2l0aHViLmlvL3Byb2dldHRpL3BkZnB1bGl0by8KTGljZW5zZTogQUdQTC0zLjAKU2hvcnREZXNjcmlwdGlvbjogUHVsaXNjZSwgY29tcHJpbWUsIG9yZ2FuaXp6YSBlZCBlc2VndWUgT0NSIHN1aSBQREYgb2ZmbGluZS4KUmVsZWFzZU5vdGVzVXJsOiBodHRwczovL2dpdGh1Yi5jb20vcGV0cnVzMTk4Mi9QREZQdWxpdG8vcmVsZWFzZXMvdGFnL3YxLjEuMApNYW5pZmVzdFR5cGU6IGxvY2FsZQpNYW5pZmVzdFZlcnNpb246IDEuMTAuMAo='))
+            [IO.File]::WriteAllBytes((Join-Path $manifest 'PietroMorena.PDFPulito.yaml'), [Convert]::FromBase64String('IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT1odHRwczovL2FrYS5tcy93aW5nZXQtbWFuaWZlc3QudmVyc2lvbi4xLjEwLjAuc2NoZW1hLmpzb24KClBhY2thZ2VJZGVudGlmaWVyOiBQaWV0cm9Nb3JlbmEuUERGUHVsaXRvClBhY2thZ2VWZXJzaW9uOiAxLjEuMApEZWZhdWx0TG9jYWxlOiBlbi1VUwpNYW5pZmVzdFR5cGU6IHZlcnNpb24KTWFuaWZlc3RWZXJzaW9uOiAxLjEwLjAK'))
+          }
+          $native = $true
+          $winget = (Get-Command winget.exe -ErrorAction SilentlyContinue).Source
+          if (-not $winget) {
+            $package = Get-AppxPackage Microsoft.DesktopAppInstaller -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($package) {
+              $candidate = Join-Path $package.InstallLocation 'winget.exe'
+              if (Test-Path $candidate) { $winget = $candidate }
+            }
+          }
+          function Invoke-WingetChecked {
+            param([string[]]$Arguments)
+            & $winget @Arguments
+            if ($LASTEXITCODE -ne 0) { throw "winget failed: $($Arguments -join ' '), exit $LASTEXITCODE" }
+          }
+          if ($winget) {
+            try {
+              Invoke-WingetChecked -Arguments @('--version')
+              Invoke-WingetChecked -Arguments @('validate','--manifest',$manifest,'--disable-interactivity')
+              Write-Output 'NATIVE_MANIFEST_VALIDATE=PASS'
+              Invoke-WingetChecked -Arguments @('settings','--enable','LocalManifestFiles')
+              Invoke-WingetChecked -Arguments @('install','--manifest',$manifest,'--silent','--accept-package-agreements','--accept-source-agreements','--disable-interactivity')
+              Write-Output 'NATIVE_WINGET_INSTALL=PASS'
+            } catch {
+              $native = $false
+              Write-Output ("NATIVE_WINGET_INCOMPLETE: " + $_.Exception.Message)
+            }
+          } else {
+            $native = $false
+            Write-Output 'NATIVE_WINGET_UNAVAILABLE'
+          }
+          if ($env:APP -eq 'FotoSfoltimento') {
+            if ($native) {
+              $exe = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Filter FotoSfoltimento.exe -Recurse -File | Select-Object -First 1
+              if (-not $exe) { throw 'Installed executable missing' }
+              $exe = $exe.FullName
+            } else {
+              $zip = Join-Path $root 'FotoSfoltimento.zip'
+              Invoke-WebRequest 'https://github.com/petrus1982/FotoSfoltimento/releases/download/v3.0.0/FotoSfoltimento_3.0.0_Windows_x64.zip' -OutFile $zip
+              if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '9529F0286A3FD009853FA815DCCCB4CEB60211BC778C92BACF629C445555E29C') { throw 'ZIP SHA-256 mismatch' }
+              Expand-Archive $zip (Join-Path $root 'portable') -Force
+              $exe = Join-Path $root 'portable\FotoSfoltimento.exe'
+            }
+            $report = Join-Path $root 'self-test-new.json'
+            $p = Start-Process $exe -ArgumentList @('--self-test', ('"' + $report + '"')) -PassThru
+            if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; throw 'Self-test timeout' }
+            if ($p.ExitCode -ne 0 -or -not (Test-Path $report)) { throw 'Self-test failed' }
+            Get-Content $report
+            Write-Output 'FOTO_SELF_TEST=PASS'
+          } else {
+            $installDir = Join-Path $env:LOCALAPPDATA 'Programs\PDFPulito'
+            $marker = Join-Path $installDir 'PDFPulito.install-marker'
+            if (-not $native -and -not (Test-Path $marker)) {
+              $installer = Join-Path $root 'Setup.exe'
+              Invoke-WebRequest 'https://github.com/petrus1982/PDFPulito/releases/download/v1.1.0/PDFPulito_1.1.0_Windows_Setup.exe' -OutFile $installer
+              if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne '81E677C82B2FB2A4DFDA8B01B62B27805621B0CA885CE0C6DA0D3AEE72048A1F') { throw 'Setup SHA-256 mismatch' }
+              $p = Start-Process $installer -ArgumentList '/S' -PassThru
+              if (-not $p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force; throw 'Silent setup timeout' }
+              if ($p.ExitCode -ne 0) { throw "Setup exit $($p.ExitCode)" }
+              Write-Output 'PDF_DIRECT_SILENT_SETUP=PASS'
+            }
+            $registry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PDFPulito'
+            if ($registry.DisplayVersion -ne '1.1.0' -or -not (Test-Path $marker)) { throw 'Installed version or marker missing' }
+            if (-not (Test-Path (Join-Path $installDir 'PDFPulito.exe'))) { throw 'Missing launcher' }
+            Push-Location $installDir
+            try {
+              & .\python\python.exe -E -s -B diagnostics.py --quick --report (Join-Path $root 'diagnostics.json')
+              if ($LASTEXITCODE -ne 0) { throw 'PDF diagnostic failed' }
+            } finally { Pop-Location }
+            Write-Output 'PDF_WINDOWS_DIAGNOSTICS=PASS'
+            $sentinel = Join-Path $installDir 'qa-keep-this-document.txt'
+            Set-Content -Path $sentinel -Value 'test document'
+          }
+          if ($native) {
+            Invoke-WingetChecked -Arguments @('uninstall','--id',('PietroMorena.' + $env:APP),'--exact','--silent','--disable-interactivity')
+            Write-Output 'NATIVE_WINGET_UNINSTALL=PASS'
+          } elseif ($env:APP -eq 'PDFPulito') {
+            $uninstaller = Join-Path $installDir 'Disinstalla.exe'
+            $p = Start-Process $uninstaller -ArgumentList '/S' -PassThru
+            if (-not $p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force; throw 'Silent uninstall timeout' }
+            if ($p.ExitCode -ne 0) { throw "Uninstall exit $($p.ExitCode)" }
+            Start-Sleep -Seconds 3
+            Write-Output 'PDF_DIRECT_SILENT_UNINSTALL=PASS'
+          }
+          if ($env:APP -eq 'PDFPulito') {
+            if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PDFPulito') { throw 'ARP entry remains' }
+            if (Test-Path (Join-Path $installDir 'PDFPulito.exe')) { throw 'Launcher remains' }
+            if (-not (Test-Path $sentinel)) { throw 'Uninstall removed user document' }
+            Write-Output 'PDF_UNINSTALL_PRESERVES_DOCUMENT=PASS'
+          }
+          if (-not $native) { throw 'Native WinGet checks incomplete; see independent Windows smoke-test output above.' }
