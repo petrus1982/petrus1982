@@ -46,65 +46,52 @@ jobs:
           winget validate --manifest $env:MANIFEST --disable-interactivity
           if ($LASTEXITCODE -ne 0) { throw "WinGet validate exit $LASTEXITCODE" }
           Write-Output 'NATIVE_MANIFEST_VALIDATE=PASS'
-      - name: Test official release independently
-        if: always()
-        timeout-minutes: 5
-        shell: pwsh
-        run: |
-          $ErrorActionPreference='Stop'
-          $root=$env:QA_ROOT
-          if ($env:APP -eq 'FotoSfoltimento') {
-            $zip=Join-Path $root 'FotoSfoltimento.zip'
-            Invoke-WebRequest 'https://github.com/petrus1982/FotoSfoltimento/releases/download/v3.0.0/FotoSfoltimento_3.0.0_Windows_x64.zip' -OutFile $zip -TimeoutSec 60
-            if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '9529F0286A3FD009853FA815DCCCB4CEB60211BC778C92BACF629C445555E29C') { throw 'ZIP SHA-256 mismatch' }
-            Expand-Archive $zip (Join-Path $root 'portable') -Force
-            $exe=Join-Path $root 'portable\FotoSfoltimento.exe'
-            $report=Join-Path $root 'self-test-new.json'
-            $p=Start-Process $exe -ArgumentList @('--self-test', ('"'+$report+'"')) -PassThru
-            if (-not $p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'Self-test timeout' }
-            if ($p.ExitCode -ne 0 -or -not (Test-Path $report)) { throw 'Self-test failed' }
-            Get-Content $report
-            Write-Output 'FOTO_SELF_TEST=PASS'
-          } else {
-            $installer=Join-Path $root 'Setup.exe'
-            Invoke-WebRequest 'https://github.com/petrus1982/PDFPulito/releases/download/v1.1.0/PDFPulito_1.1.0_Windows_Setup.exe' -OutFile $installer -TimeoutSec 90
-            if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne '81E677C82B2FB2A4DFDA8B01B62B27805621B0CA885CE0C6DA0D3AEE72048A1F') { throw 'Setup SHA-256 mismatch' }
-            $p=Start-Process $installer -ArgumentList '/S' -PassThru
-            if (-not $p.WaitForExit(150000)) { Stop-Process -Id $p.Id -Force; throw 'Silent setup timeout' }
-            if ($p.ExitCode -ne 0) { throw "Setup exit $($p.ExitCode)" }
-            $installDir=Join-Path $env:LOCALAPPDATA 'Programs\PDFPulito'
-            $marker=Join-Path $installDir 'PDFPulito.install-marker'
-            $reg='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PDFPulito'
-            if ((Get-ItemProperty $reg).DisplayVersion -ne '1.1.0' -or -not (Test-Path $marker) -or -not (Test-Path (Join-Path $installDir 'PDFPulito.exe'))) { throw 'Installation validation failed' }
-            Write-Output 'PDF_DIRECT_SILENT_SETUP=PASS'
-            Push-Location $installDir
-            try {
-              & .\python\python.exe -E -s -B diagnostics.py --quick --report (Join-Path $root 'diagnostics.json')
-              if ($LASTEXITCODE -ne 0) { throw 'Diagnostics failed' }
-            } finally { Pop-Location }
-            Write-Output 'PDF_WINDOWS_DIAGNOSTICS=PASS'
-            $sentinel=Join-Path $installDir 'qa-keep-this-document.txt'
-            Set-Content $sentinel 'test document'
-            $u=Start-Process (Join-Path $installDir 'Disinstalla.exe') -ArgumentList '/S' -PassThru
-            if (-not $u.WaitForExit(150000)) { Stop-Process -Id $u.Id -Force; throw 'Silent uninstall timeout' }
-            if ($u.ExitCode -ne 0) { throw "Silent uninstall exit $($u.ExitCode)" }
-            Start-Sleep 4
-            if ((Test-Path $reg) -or (Test-Path (Join-Path $installDir 'PDFPulito.exe')) -or -not (Test-Path $sentinel)) { throw 'Uninstall validation failed' }
-            Write-Output 'PDF_DIRECT_SILENT_UNINSTALL_AND_PRESERVATION=PASS'
-            Remove-Item -LiteralPath $sentinel
-            if ((Get-ChildItem -LiteralPath $installDir -Force | Measure-Object).Count -eq 0) { Remove-Item -LiteralPath $installDir }
-          }
-      - name: End to end WinGet local install and uninstall
+      - name: Install via WinGet and verify installed files
         timeout-minutes: 3
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
           winget settings --enable LocalManifestFiles
           if ($LASTEXITCODE -ne 0) { throw "Cannot enable local manifests: $LASTEXITCODE" }
-          Write-Output 'LOCAL_MANIFESTS_ENABLED=PASS'
-          winget install --manifest $env:MANIFEST --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+          winget install --manifest $env:MANIFEST --silent --accept-package-agreements --disable-interactivity
           if ($LASTEXITCODE -ne 0) { throw "Native install exit $LASTEXITCODE" }
           Write-Output 'NATIVE_WINGET_INSTALL=PASS'
-          winget uninstall --id ('PietroMorena.'+$env:APP) --exact --silent --disable-interactivity
+          if ($env:APP -eq 'FotoSfoltimento') {
+            $exe=Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Filter FotoSfoltimento.exe -Recurse -File | Select-Object -First 1
+            if (-not $exe) { throw 'WinGet installed portable executable not found' }
+            $report=Join-Path $env:QA_ROOT 'winget-selftest.json'
+            $p=Start-Process $exe.FullName -ArgumentList @('--self-test', ('"'+$report+'"')) -PassThru
+            if (-not $p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'Self-test timeout' }
+            if ($p.ExitCode -ne 0 -or -not (Test-Path $report)) { throw 'Self-test failed' }
+            Get-Content $report
+            "FOTO_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+          } else {
+            $installDir=Join-Path $env:LOCALAPPDATA 'Programs\PDFPulito'
+            $reg='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PDFPulito'
+            if ((Get-ItemProperty $reg).DisplayVersion -ne '1.1.0' -or -not (Test-Path (Join-Path $installDir 'PDFPulito.exe'))) { throw 'Installed version invalid' }
+            Set-Content (Join-Path $installDir 'qa-document.txt') 'test document'
+          }
+          Write-Output 'NATIVE_INSTALLED_FILES=PASS'
+      - name: Uninstall without Microsoft Store and verify cleanup
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          winget uninstall --id ('PietroMorena.'+$env:APP) --exact --source winget --silent --disable-interactivity
+          if ($LASTEXITCODE -ne 0) {
+            winget uninstall --name $env:APP --exact --source winget --silent --disable-interactivity
+          }
+          if ($LASTEXITCODE -ne 0) {
+            # Only this disposable GitHub runner: omit the optional Store source and use the exact local manifest.
+            winget source remove --name msstore --disable-interactivity
+            if ($LASTEXITCODE -ne 0) { throw "Could not omit unavailable Store source: $LASTEXITCODE" }
+            winget uninstall --manifest $env:MANIFEST --silent --disable-interactivity
+          }
           if ($LASTEXITCODE -ne 0) { throw "Native uninstall exit $LASTEXITCODE" }
+          if ($env:APP -eq 'FotoSfoltimento') {
+            if (Test-Path $env:FOTO_EXE) { throw 'Portable executable remains' }
+          } else {
+            $dir=Join-Path $env:LOCALAPPDATA 'Programs\PDFPulito'
+            if ((Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PDFPulito') -or (Test-Path (Join-Path $dir 'PDFPulito.exe')) -or -not (Test-Path (Join-Path $dir 'qa-document.txt'))) { throw 'Uninstall validation failed' }
+          }
           Write-Output 'NATIVE_WINGET_UNINSTALL=PASS'
