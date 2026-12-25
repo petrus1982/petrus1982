@@ -1,4 +1,4 @@
-name: WinGet release validation (isolated QA)
+name: PDFPulito release security validation (isolated QA)
 on:
   push:
     branches:
@@ -6,174 +6,76 @@ on:
 permissions:
   contents: read
 jobs:
-  validate:
+  scan:
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        app: [FotoSfoltimento, PDFPulito]
+        include:
+          - package: Setup
+            filename: PDFPulito_1.1.0_Windows_Setup.exe
+            sha256: 81E677C82B2FB2A4DFDA8B01B62B27805621B0CA885CE0C6DA0D3AEE72048A1F
+          - package: Portable
+            filename: PDFPulito_1.1.0_Windows_Portable.zip
+            sha256: 51FABB5306558DB054676FCE0412824630ABD2BBE761DF4675EC2689F58894A6
     env:
-      APP: ${{ matrix.app }}
+      FILE_NAME: ${{ matrix.filename }}
+      SHA256: ${{ matrix.sha256 }}
     steps:
-      - name: Prepare the approved manifest files
+      - name: Inspect Defender status without modifying protection
         shell: pwsh
         run: |
-          $ErrorActionPreference='Stop'
-          $root=Join-Path $env:RUNNER_TEMP ('pm-winget-'+$env:APP)
-          $manifest=Join-Path $root 'manifest'
-          New-Item $manifest -ItemType Directory -Force | Out-Null
-          "QA_ROOT=$root" >> $env:GITHUB_ENV
-          "MANIFEST=$manifest" >> $env:GITHUB_ENV
-          if ($env:APP -eq 'FotoSfoltimento') {
-            [IO.File]::WriteAllBytes((Join-Path $manifest 'PietroMorena.FotoSfoltimento.installer.yaml'), [Convert]::FromBase64String('IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT1odHRwczovL2FrYS5tcy93aW5nZXQtbWFuaWZlc3QuaW5zdGFsbGVyLjEuMTAuMC5zY2hlbWEuanNvbgoKUGFja2FnZUlkZW50aWZpZXI6IFBpZXRyb01vcmVuYS5Gb3RvU2ZvbHRpbWVudG8KUGFja2FnZVZlcnNpb246IDMuMC4wCk1pbmltdW1PU1ZlcnNpb246IDEwLjAuMjIwMDAKSW5zdGFsbGVyVHlwZTogemlwCkluc3RhbGxlcnM6Ci0gQXJjaGl0ZWN0dXJlOiB4NjQKICBJbnN0YWxsZXJVcmw6IGh0dHBzOi8vZ2l0aHViLmNvbS9wZXRydXMxOTgyL0ZvdG9TZm9sdGltZW50by9yZWxlYXNlcy9kb3dubG9hZC92My4wLjAvRm90b1Nmb2x0aW1lbnRvXzMuMC4wX1dpbmRvd3NfeDY0LnppcAogIEluc3RhbGxlclNoYTI1NjogOTUyOUYwMjg2QTNGRDAwOTg1M0ZBODE1RENDQ0I0Q0VCNjAyMTFCQzc3OEM5MkJBQ0Y2MjlDNDQ1NTU1RTI5QwpNYW5pZmVzdFR5cGU6IGluc3RhbGxlcgpNYW5pZmVzdFZlcnNpb246IDEuMTAuMApOZXN0ZWRJbnN0YWxsZXJUeXBlOiBwb3J0YWJsZQpOZXN0ZWRJbnN0YWxsZXJGaWxlczoKLSBSZWxhdGl2ZUZpbGVQYXRoOiBGb3RvU2ZvbHRpbWVudG8uZXhlCiAgUG9ydGFibGVDb21tYW5kQWxpYXM6IGZvdG9zZm9sdGltZW50bwo='))
-            [IO.File]::WriteAllBytes((Join-Path $manifest 'PietroMorena.FotoSfoltimento.locale.en-US.yaml'), [Convert]::FromBase64String('IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT1odHRwczovL2FrYS5tcy93aW5nZXQtbWFuaWZlc3QuZGVmYXVsdExvY2FsZS4xLjEwLjAuc2NoZW1hLmpzb24KClBhY2thZ2VJZGVudGlmaWVyOiBQaWV0cm9Nb3JlbmEuRm90b1Nmb2x0aW1lbnRvClBhY2thZ2VWZXJzaW9uOiAzLjAuMApQYWNrYWdlTG9jYWxlOiBlbi1VUwpQdWJsaXNoZXI6IFBpZXRybyBNb3JlbmEKUHVibGlzaGVyVXJsOiBodHRwczovL3BldHJ1czE5ODIuZ2l0aHViLmlvL2VuLwpQdWJsaXNoZXJTdXBwb3J0VXJsOiBodHRwczovL2dpdGh1Yi5jb20vcGV0cnVzMTk4Mi9Gb3RvU2ZvbHRpbWVudG8vaXNzdWVzClBhY2thZ2VOYW1lOiBGb3RvU2ZvbHRpbWVudG8KUGFja2FnZVVybDogaHR0cHM6Ly9wZXRydXMxOTgyLmdpdGh1Yi5pby9lbi9wcm9qZWN0cy9mb3Rvc2ZvbHRpbWVudG8vCkxpY2Vuc2U6IE1JVApTaG9ydERlc2NyaXB0aW9uOiBGaW5kIGFuZCBjb21wYXJlIGR1cGxpY2F0ZSBhbmQgc2ltaWxhciBwaG90b3Mgd2l0aCByZXZlcnNpYmxlIHF1YXJhbnRpbmUuCk1vbmlrZXI6IGZvdG9zZm9sdGltZW50bwpUYWdzOgotIHBob3RvcwotIGR1cGxpY2F0ZXMKLSBvcmdhbml6ZXIKUmVsZWFzZU5vdGVzVXJsOiBodHRwczovL2dpdGh1Yi5jb20vcGV0cnVzMTk4Mi9Gb3RvU2ZvbHRpbWVudG8vcmVsZWFzZXMvdGFnL3YzLjAuMApNYW5pZmVzdFR5cGU6IGRlZmF1bHRMb2NhbGUKTWFuaWZlc3RWZXJzaW9uOiAxLjEwLjAK'))
-            [IO.File]::WriteAllBytes((Join-Path $manifest 'PietroMorena.FotoSfoltimento.locale.it-IT.yaml'), [Convert]::FromBase64String('IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT1odHRwczovL2FrYS5tcy93aW5nZXQtbWFuaWZlc3QubG9jYWxlLjEuMTAuMC5zY2hlbWEuanNvbgoKUGFja2FnZUlkZW50aWZpZXI6IFBpZXRyb01vcmVuYS5Gb3RvU2ZvbHRpbWVudG8KUGFja2FnZVZlcnNpb246IDMuMC4wClBhY2thZ2VMb2NhbGU6IGl0LUlUClB1Ymxpc2hlcjogUGlldHJvIE1vcmVuYQpQdWJsaXNoZXJVcmw6IGh0dHBzOi8vcGV0cnVzMTk4Mi5naXRodWIuaW8vClB1Ymxpc2hlclN1cHBvcnRVcmw6IGh0dHBzOi8vZ2l0aHViLmNvbS9wZXRydXMxOTgyL0ZvdG9TZm9sdGltZW50by9pc3N1ZXMKUGFja2FnZU5hbWU6IEZvdG9TZm9sdGltZW50bwpQYWNrYWdlVXJsOiBodHRwczovL3BldHJ1czE5ODIuZ2l0aHViLmlvL3Byb2dldHRpL2ZvdG9zZm9sdGltZW50by8KTGljZW5zZTogTUlUClNob3J0RGVzY3JpcHRpb246IFRyb3ZhIGUgY29uZnJvbnRhIGZvdG9ncmFmaWUgZHVwbGljYXRlIGUgc2ltaWxpIGNvbiBxdWFyYW50ZW5hIHJldmVyc2liaWxlLgpSZWxlYXNlTm90ZXNVcmw6IGh0dHBzOi8vZ2l0aHViLmNvbS9wZXRydXMxOTgyL0ZvdG9TZm9sdGltZW50by9yZWxlYXNlcy90YWcvdjMuMC4wCk1hbmlmZXN0VHlwZTogbG9jYWxlCk1hbmlmZXN0VmVyc2lvbjogMS4xMC4wCg=='))
-            [IO.File]::WriteAllBytes((Join-Path $manifest 'PietroMorena.FotoSfoltimento.yaml'), [Convert]::FromBase64String('IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT1odHRwczovL2FrYS5tcy93aW5nZXQtbWFuaWZlc3QudmVyc2lvbi4xLjEwLjAuc2NoZW1hLmpzb24KClBhY2thZ2VJZGVudGlmaWVyOiBQaWV0cm9Nb3JlbmEuRm90b1Nmb2x0aW1lbnRvClBhY2thZ2VWZXJzaW9uOiAzLjAuMApEZWZhdWx0TG9jYWxlOiBlbi1VUwpNYW5pZmVzdFR5cGU6IHZlcnNpb24KTWFuaWZlc3RWZXJzaW9uOiAxLjEwLjAK'))
-          }
-          if ($env:APP -eq 'PDFPulito') {
-            [IO.File]::WriteAllBytes((Join-Path $manifest 'PietroMorena.PDFPulito.installer.yaml'), [Convert]::FromBase64String('IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT1odHRwczovL2FrYS5tcy93aW5nZXQtbWFuaWZlc3QuaW5zdGFsbGVyLjEuMTAuMC5zY2hlbWEuanNvbgoKUGFja2FnZUlkZW50aWZpZXI6IFBpZXRyb01vcmVuYS5QREZQdWxpdG8KUGFja2FnZVZlcnNpb246IDEuMS4wCk1pbmltdW1PU1ZlcnNpb246IDEwLjAuMTc3NjMKSW5zdGFsbGVyVHlwZTogemlwCk5lc3RlZEluc3RhbGxlclR5cGU6IHBvcnRhYmxlCk5lc3RlZEluc3RhbGxlckZpbGVzOgotIFJlbGF0aXZlRmlsZVBhdGg6IFBERlB1bGl0by9QREZQdWxpdG8uZXhlCiAgUG9ydGFibGVDb21tYW5kQWxpYXM6IHBkZnB1bGl0bwpJbnN0YWxsZXJzOgotIEFyY2hpdGVjdHVyZTogeDY0CiAgSW5zdGFsbGVyVXJsOiBodHRwczovL2dpdGh1Yi5jb20vcGV0cnVzMTk4Mi9QREZQdWxpdG8vcmVsZWFzZXMvZG93bmxvYWQvdjEuMS4wL1BERlB1bGl0b18xLjEuMF9XaW5kb3dzX1BvcnRhYmxlLnppcAogIEluc3RhbGxlclNoYTI1NjogNTFGQUJCNTMwNjU1OERCMDU0Njc2RkNFMDQxMjgyNDYzMEFCRDJCQkU3NjFERjQ2NzVFQzI2ODlGNTg4OTRBNgpNYW5pZmVzdFR5cGU6IGluc3RhbGxlcgpNYW5pZmVzdFZlcnNpb246IDEuMTAuMAo='))
-            [IO.File]::WriteAllBytes((Join-Path $manifest 'PietroMorena.PDFPulito.locale.en-US.yaml'), [Convert]::FromBase64String('IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT1odHRwczovL2FrYS5tcy93aW5nZXQtbWFuaWZlc3QuZGVmYXVsdExvY2FsZS4xLjEwLjAuc2NoZW1hLmpzb24KClBhY2thZ2VJZGVudGlmaWVyOiBQaWV0cm9Nb3JlbmEuUERGUHVsaXRvClBhY2thZ2VWZXJzaW9uOiAxLjEuMApQYWNrYWdlTG9jYWxlOiBlbi1VUwpQdWJsaXNoZXI6IFBpZXRybyBNb3JlbmEKUHVibGlzaGVyVXJsOiBodHRwczovL3BldHJ1czE5ODIuZ2l0aHViLmlvL2VuLwpQdWJsaXNoZXJTdXBwb3J0VXJsOiBodHRwczovL2dpdGh1Yi5jb20vcGV0cnVzMTk4Mi9QREZQdWxpdG8vaXNzdWVzClBhY2thZ2VOYW1lOiBQREZQdWxpdG8KUGFja2FnZVVybDogaHR0cHM6Ly9wZXRydXMxOTgyLmdpdGh1Yi5pby9lbi9wcm9qZWN0cy9wZGZwdWxpdG8vCkxpY2Vuc2U6IEFHUEwtMy4wClNob3J0RGVzY3JpcHRpb246IENsZWFuLCBjb21wcmVzcywgb3JnYW5pemUgYW5kIE9DUiBQREYgZG9jdW1lbnRzIG9mZmxpbmUuCk1vbmlrZXI6IHBkZnB1bGl0bwpUYWdzOgotIHBkZgotIG9jcgotIGRvY3VtZW50cwotIHNjYW5uaW5nClJlbGVhc2VOb3Rlc1VybDogaHR0cHM6Ly9naXRodWIuY29tL3BldHJ1czE5ODIvUERGUHVsaXRvL3JlbGVhc2VzL3RhZy92MS4xLjAKTWFuaWZlc3RUeXBlOiBkZWZhdWx0TG9jYWxlCk1hbmlmZXN0VmVyc2lvbjogMS4xMC4wCg=='))
-            [IO.File]::WriteAllBytes((Join-Path $manifest 'PietroMorena.PDFPulito.locale.it-IT.yaml'), [Convert]::FromBase64String('IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT1odHRwczovL2FrYS5tcy93aW5nZXQtbWFuaWZlc3QubG9jYWxlLjEuMTAuMC5zY2hlbWEuanNvbgoKUGFja2FnZUlkZW50aWZpZXI6IFBpZXRyb01vcmVuYS5QREZQdWxpdG8KUGFja2FnZVZlcnNpb246IDEuMS4wClBhY2thZ2VMb2NhbGU6IGl0LUlUClB1Ymxpc2hlcjogUGlldHJvIE1vcmVuYQpQdWJsaXNoZXJVcmw6IGh0dHBzOi8vcGV0cnVzMTk4Mi5naXRodWIuaW8vClB1Ymxpc2hlclN1cHBvcnRVcmw6IGh0dHBzOi8vZ2l0aHViLmNvbS9wZXRydXMxOTgyL1BERlB1bGl0by9pc3N1ZXMKUGFja2FnZU5hbWU6IFBERlB1bGl0bwpQYWNrYWdlVXJsOiBodHRwczovL3BldHJ1czE5ODIuZ2l0aHViLmlvL3Byb2dldHRpL3BkZnB1bGl0by8KTGljZW5zZTogQUdQTC0zLjAKU2hvcnREZXNjcmlwdGlvbjogUHVsaXNjZSwgY29tcHJpbWUsIG9yZ2FuaXp6YSBlZCBlc2VndWUgT0NSIHN1aSBQREYgb2ZmbGluZS4KUmVsZWFzZU5vdGVzVXJsOiBodHRwczovL2dpdGh1Yi5jb20vcGV0cnVzMTk4Mi9QREZQdWxpdG8vcmVsZWFzZXMvdGFnL3YxLjEuMApNYW5pZmVzdFR5cGU6IGxvY2FsZQpNYW5pZmVzdFZlcnNpb246IDEuMTAuMAo='))
-            [IO.File]::WriteAllBytes((Join-Path $manifest 'PietroMorena.PDFPulito.yaml'), [Convert]::FromBase64String('IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT1odHRwczovL2FrYS5tcy93aW5nZXQtbWFuaWZlc3QudmVyc2lvbi4xLjEwLjAuc2NoZW1hLmpzb24KClBhY2thZ2VJZGVudGlmaWVyOiBQaWV0cm9Nb3JlbmEuUERGUHVsaXRvClBhY2thZ2VWZXJzaW9uOiAxLjEuMApEZWZhdWx0TG9jYWxlOiBlbi1VUwpNYW5pZmVzdFR5cGU6IHZlcnNpb24KTWFuaWZlc3RWZXJzaW9uOiAxLjEwLjAK'))
-          }
-      - name: Validate manifest and prepare isolated runner
-        timeout-minutes: 3
-        shell: pwsh
-        run: |
-          $ErrorActionPreference='Stop'
-          winget --version
-          winget validate --manifest $env:MANIFEST --disable-interactivity
-          if ($LASTEXITCODE -ne 0) { throw "Manifest validation failed: $LASTEXITCODE" }
-          Write-Output 'NATIVE_MANIFEST_VALIDATE=PASS'
-          winget settings --enable LocalManifestFiles
-          if ($LASTEXITCODE -ne 0) { throw "Cannot enable local manifests: $LASTEXITCODE" }
-          # These changes are confined to the ephemeral runner. Do not query or accept Store agreements.
-          $sources=winget source list
-          $sources
-          if ($sources -match 'msstore') {
-            winget source remove --name msstore --disable-interactivity
-            if ($LASTEXITCODE -ne 0) { throw 'Cannot remove optional Store source on disposable runner' }
-          }
-          whoami
-          Write-Output "Runner Windows build: $([Environment]::OSVersion.Version)"
-      - name: Native WinGet install with bounded diagnostics
-        id: install
-        timeout-minutes: 7
-        shell: pwsh
-        run: |
-          $ErrorActionPreference='Stop'
-          $out=Join-Path $env:QA_ROOT 'install.stdout'
-          $err=Join-Path $env:QA_ROOT 'install.stderr'
-          $args=@('install','--manifest',('"'+$env:MANIFEST+'"'),'--silent','--accept-package-agreements','--disable-interactivity','--verbose-logs')
-          $p=Start-Process (Get-Command winget.exe).Source -ArgumentList $args -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
-          for ($i=0; $i -lt 24 -and -not $p.HasExited; $i++) {
-            Start-Sleep 10
-            Write-Output "Install elapsed: $(($i+1)*10) seconds"
-            Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'winget|PDFPulito.*Setup|FotoSfoltimento|^ns[a-z0-9]+\.tmp$' } | Select-Object Name,ProcessId,ParentProcessId,CommandLine | Format-List
-            if (Test-Path $out) { Get-Content $out -Tail 10 }
-            if (Test-Path $err) { Get-Content $err -Tail 10 }
-          }
-          if (-not $p.HasExited) {
-            Write-Output 'NATIVE_INSTALL_TIMEOUT'
-            Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $p.Id } | Select-Object Name,ProcessId,ParentProcessId,CommandLine | Format-List
-            taskkill /PID $p.Id /T /F
-            throw 'Native installation exceeded 240 seconds'
-          }
-          $p.WaitForExit()
-          Get-Content $out -Tail 40
-          Get-Content $err -Tail 40
-          if ($p.ExitCode -ne 0) { throw "Native install exit $($p.ExitCode)" }
-          Write-Output 'NATIVE_WINGET_INSTALL=PASS'
-      - name: Verify installed package and test actual software
-        id: verify
-        timeout-minutes: 3
-        shell: pwsh
-        run: |
-          $ErrorActionPreference='Stop'
-          $roots=@((Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages'),(Join-Path $env:ProgramFiles 'WinGet\Packages'))
-          $candidates=@()
-          foreach ($root in $roots) {
-            if (Test-Path $root) {
-              foreach ($d in (Get-ChildItem -LiteralPath $root -Directory | Where-Object Name -like ("*PietroMorena."+$env:APP+"*"))) {
-                $candidates+=Get-ChildItem -LiteralPath $d.FullName -Recurse -File -Filter ($env:APP+'.exe')
-              }
-            }
-          }
-          if ($candidates.Count -ne 1) { throw "Expected one portable exe, found $($candidates.Count)" }
-          $exe=$candidates[0]
-          "APP_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
-          Write-Output "Verified installed executable: $($exe.FullName)"
-          $regPath='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
-          $reg=@(Get-ChildItem $regPath | Where-Object PSChildName -like ('PietroMorena.'+$env:APP+'__*'))
-          if ($reg.Count -ne 1) { throw "Expected exactly one registered package, found $($reg.Count)" }
-          $entry=Get-ItemProperty $reg[0].PSPath
-          $product=$reg[0].PSChildName
-          if ($entry.DisplayVersion -ne $(if($env:APP -eq 'FotoSfoltimento'){'3.0.0'}else{'1.1.0'})) { throw 'Installed version invalid' }
-          "APP_PRODUCT_CODE=$product" >> $env:GITHUB_ENV
-          Write-Output "Verified ARP product code: $product"
-          Write-Output 'NATIVE_INSTALLED_FILES=PASS'
-          if ($env:APP -eq 'FotoSfoltimento') {
-            $report=Join-Path $env:QA_ROOT 'winget-selftest.json'
-            $p=Start-Process $exe.FullName -WorkingDirectory $exe.DirectoryName -ArgumentList @('--self-test', ('"'+$report+'"')) -PassThru -RedirectStandardOutput (Join-Path $env:QA_ROOT 'foto.stdout') -RedirectStandardError (Join-Path $env:QA_ROOT 'foto.stderr')
-            if (-not $p.WaitForExit(60000)) { taskkill /PID $p.Id /T /F; throw 'Self-test process timed out' }
-            if ($p.ExitCode -ne 0 -or -not (Test-Path $report)) { throw "Self-test failed: $($p.ExitCode)" }
-            Get-Content $report
-            Write-Output 'NATIVE_FOTO_SELFTEST=PASS'
-          } else {
-            $dir=$exe.DirectoryName
-            if (-not (Test-Path (Join-Path $dir 'python\python.exe'))) { throw 'Portable payload missing Python runtime' }
-            if (-not (Test-Path (Join-Path $dir 'diagnostics.py'))) { throw 'Portable payload missing diagnostics' }
-            Push-Location $dir
-            try {
-              & .\python\python.exe -E -s -B diagnostics.py --quick --report (Join-Path $env:QA_ROOT 'diagnostics.json')
-              if ($LASTEXITCODE -ne 0) { throw 'PDF diagnostics failed' }
-            } finally { Pop-Location }
-            Write-Output 'NATIVE_PDF_DIAGNOSTICS=PASS'
-          }
-      - name: Native WinGet uninstall and verify cleanup
-        if: always() && steps.install.outcome == 'success'
+          $ErrorActionPreference='Continue'
+          "QA_STARTED=$((Get-Date).ToString('o'))" >> $env:GITHUB_ENV
+          Get-Service WinDefend -ErrorAction Continue | Format-List Name,Status,StartType
+          Get-MpComputerStatus | Select-Object AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, AMRunningMode, AntivirusSignatureVersion, AntivirusSignatureLastUpdated | Format-List
+          Get-MpPreference | Select-Object DisableArchiveScanning, DisableRealtimeMonitoring, DisableIOAVProtection | Format-List
+          Get-MpThreatDetection | Select-Object ThreatID, InitialDetectionTime, Resources, ActionSuccess | Format-List
+      - name: Download exact release and verify SHA256 without execution
+        id: download
         timeout-minutes: 4
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          $regPath='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
-          $reg=@(Get-ChildItem $regPath | Where-Object PSChildName -like ('PietroMorena.'+$env:APP+'__*'))
-          if ($reg.Count -ne 1) { throw "Expected one registered product, found $($reg.Count)" }
-          $code=$reg[0].PSChildName
-          if ($env:APP_PRODUCT_CODE -and $code -ne $env:APP_PRODUCT_CODE) { throw 'Product changed during test' }
-          $out=Join-Path $env:QA_ROOT 'uninstall.stdout'
-          $err=Join-Path $env:QA_ROOT 'uninstall.stderr'
-          $args=@('uninstall','--product-code',('"'+$code+'"'),'--silent','--disable-interactivity','--verbose-logs')
-          $p=Start-Process (Get-Command winget.exe).Source -ArgumentList $args -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
-          if (-not $p.WaitForExit(90000)) { taskkill /PID $p.Id /T /F; throw 'Native uninstall timed out' }
-          Get-Content $out -Tail 40
-          Get-Content $err -Tail 40
-          if ($p.ExitCode -ne 0) { throw "Native uninstall exit $($p.ExitCode)" }
-          if ($env:APP_EXE -and (Test-Path $env:APP_EXE)) { throw 'Portable executable remains' }
-          if (Test-Path (Join-Path $regPath $code)) { throw 'Portable registration remains' }
-          $alias=Join-Path $env:LOCALAPPDATA ("Microsoft\WinGet\Links\"+$env:APP.ToLower()+".exe")
-          if (Test-Path $alias) { throw 'Portable alias remains' }
-          $roots=@((Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages'),(Join-Path $env:ProgramFiles 'WinGet\Packages'))
-          foreach ($root in $roots) {
-            if (Test-Path $root) {
-              foreach ($d in (Get-ChildItem -LiteralPath $root -Directory | Where-Object Name -like ("*PietroMorena."+$env:APP+"*"))) {
-                if (Get-ChildItem -LiteralPath $d.FullName -Recurse -File -Filter ($env:APP+'.exe')) { throw 'Portable executable remains' }
-              }
-            }
-          }
-          Write-Output 'NATIVE_WINGET_UNINSTALL=PASS'
-      - name: Print scoped WinGet diagnostic logs
+          $dir=Join-Path $env:RUNNER_TEMP 'pdf-security-check'
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          $path=Join-Path $dir $env:FILE_NAME
+          "QA_PATH=$path" >> $env:GITHUB_ENV
+          Invoke-WebRequest ('https://github.com/petrus1982/PDFPulito/releases/download/v1.1.0/'+$env:FILE_NAME) -OutFile $path -TimeoutSec 120
+          if (-not (Test-Path $path)) { throw 'Downloaded file missing (possible security quarantine)' }
+          $hash=(Get-FileHash $path -Algorithm SHA256).Hash
+          Write-Output "SHA256=$hash"
+          if ($hash -ne $env:SHA256) { throw 'SHA256 mismatch' }
+          Write-Output 'SECURITY_HASH=PASS'
+      - name: Microsoft Defender custom scan of only the downloaded file
+        if: steps.download.outcome == 'success'
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $status=Get-MpComputerStatus
+          if (-not $status.AMServiceEnabled -or -not $status.AntivirusEnabled) { throw 'Defender antivirus is not available on this runner. No clean result can be claimed.' }
+          $pref=Get-MpPreference
+          if ($env:FILE_NAME.EndsWith('.zip') -and $pref.DisableArchiveScanning) { throw 'Archive scanning is disabled by runner policy. No clean result can be claimed.' }
+          Write-Output 'DEFENDER_CUSTOM_SCAN_STARTED'
+          Start-MpScan -ScanType CustomScan -ScanPath $env:QA_PATH
+          Write-Output 'DEFENDER_CUSTOM_SCAN_RETURNED'
+          Start-Sleep 5
+          $detections=@(Get-MpThreatDetection | Where-Object { $_.InitialDetectionTime -ge [datetime]$env:QA_STARTED })
+          $detections | Select-Object ThreatID, InitialDetectionTime, Resources, ActionSuccess | Format-List
+          Get-MpThreat | Select-Object ThreatID,ThreatName,SeverityID,IsActive,DidThreatExecute | Format-List
+          if ($detections.Count -gt 0) { throw 'One or more new Defender detections; investigate event logs, do not execute' }
+          if (-not (Test-Path $env:QA_PATH)) { throw 'File absent after scan; investigate' }
+          if ((Get-FileHash $env:QA_PATH -Algorithm SHA256).Hash -ne $env:SHA256) { throw 'File changed after scan' }
+          Write-Output 'DEFENDER_NO_NEW_DETECTION_REPORTED'
+      - name: Inspect Defender scan and detection events (no settings changed)
         if: always()
         timeout-minutes: 2
         shell: pwsh
         run: |
-          $roots=@((Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir'),(Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\DiagOutputDir'))
-          foreach ($root in $roots) {
-            if (Test-Path $root) {
-              foreach ($log in (Get-ChildItem -LiteralPath $root -Filter '*.log' -File | Sort-Object LastWriteTime -Descending | Select-Object -First 4)) {
-                Write-Output "WinGet log: $($log.Name)"
-                Get-Content $log.FullName -Tail 65
-              }
-            }
-          }
+          $ErrorActionPreference='Continue'
+          Get-MpThreatDetection | Select-Object ThreatID,InitialDetectionTime,Resources,ActionSuccess | Format-List
+          Get-MpThreat | Select-Object ThreatID,ThreatName,SeverityID,IsActive,DidThreatExecute | Format-List
+          Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Windows Defender/Operational';StartTime=[datetime]$env:QA_STARTED;Id=1000,1001,1002,1006,1007,1116,1117,1118,1119,1120} -ErrorAction SilentlyContinue | Select-Object -First 30 TimeCreated,Id,LevelDisplayName,Message | Format-List
+          if (Test-Path $env:QA_PATH) { Write-Output 'PACKAGE_PRESENT_AFTER_SECURITY_CHECK' }
