@@ -8,7 +8,7 @@ permissions:
 jobs:
   validate:
     runs-on: windows-2025
-    timeout-minutes: 12
+    timeout-minutes: 16
     strategy:
       fail-fast: false
       matrix:
@@ -37,61 +37,137 @@ jobs:
             [IO.File]::WriteAllBytes((Join-Path $manifest 'PietroMorena.PDFPulito.locale.it-IT.yaml'), [Convert]::FromBase64String('IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT1odHRwczovL2FrYS5tcy93aW5nZXQtbWFuaWZlc3QubG9jYWxlLjEuMTAuMC5zY2hlbWEuanNvbgoKUGFja2FnZUlkZW50aWZpZXI6IFBpZXRyb01vcmVuYS5QREZQdWxpdG8KUGFja2FnZVZlcnNpb246IDEuMS4wClBhY2thZ2VMb2NhbGU6IGl0LUlUClB1Ymxpc2hlcjogUGlldHJvIE1vcmVuYQpQdWJsaXNoZXJVcmw6IGh0dHBzOi8vcGV0cnVzMTk4Mi5naXRodWIuaW8vClB1Ymxpc2hlclN1cHBvcnRVcmw6IGh0dHBzOi8vZ2l0aHViLmNvbS9wZXRydXMxOTgyL1BERlB1bGl0by9pc3N1ZXMKUGFja2FnZU5hbWU6IFBERlB1bGl0bwpQYWNrYWdlVXJsOiBodHRwczovL3BldHJ1czE5ODIuZ2l0aHViLmlvL3Byb2dldHRpL3BkZnB1bGl0by8KTGljZW5zZTogQUdQTC0zLjAKU2hvcnREZXNjcmlwdGlvbjogUHVsaXNjZSwgY29tcHJpbWUsIG9yZ2FuaXp6YSBlZCBlc2VndWUgT0NSIHN1aSBQREYgb2ZmbGluZS4KUmVsZWFzZU5vdGVzVXJsOiBodHRwczovL2dpdGh1Yi5jb20vcGV0cnVzMTk4Mi9QREZQdWxpdG8vcmVsZWFzZXMvdGFnL3YxLjEuMApNYW5pZmVzdFR5cGU6IGxvY2FsZQpNYW5pZmVzdFZlcnNpb246IDEuMTAuMAo='))
             [IO.File]::WriteAllBytes((Join-Path $manifest 'PietroMorena.PDFPulito.yaml'), [Convert]::FromBase64String('IyB5YW1sLWxhbmd1YWdlLXNlcnZlcjogJHNjaGVtYT1odHRwczovL2FrYS5tcy93aW5nZXQtbWFuaWZlc3QudmVyc2lvbi4xLjEwLjAuc2NoZW1hLmpzb24KClBhY2thZ2VJZGVudGlmaWVyOiBQaWV0cm9Nb3JlbmEuUERGUHVsaXRvClBhY2thZ2VWZXJzaW9uOiAxLjEuMApEZWZhdWx0TG9jYWxlOiBlbi1VUwpNYW5pZmVzdFR5cGU6IHZlcnNpb24KTWFuaWZlc3RWZXJzaW9uOiAxLjEwLjAK'))
           }
-      - name: Validate manifest with native WinGet
-        timeout-minutes: 2
+      - name: Validate manifest and prepare isolated runner
+        timeout-minutes: 3
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
           winget --version
           winget validate --manifest $env:MANIFEST --disable-interactivity
-          if ($LASTEXITCODE -ne 0) { throw "WinGet validate exit $LASTEXITCODE" }
+          if ($LASTEXITCODE -ne 0) { throw "Manifest validation failed: $LASTEXITCODE" }
           Write-Output 'NATIVE_MANIFEST_VALIDATE=PASS'
-      - name: Install via WinGet and verify installed files
-        timeout-minutes: 3
-        shell: pwsh
-        run: |
-          $ErrorActionPreference='Stop'
           winget settings --enable LocalManifestFiles
           if ($LASTEXITCODE -ne 0) { throw "Cannot enable local manifests: $LASTEXITCODE" }
-          winget install --manifest $env:MANIFEST --silent --accept-package-agreements --disable-interactivity
-          if ($LASTEXITCODE -ne 0) { throw "Native install exit $LASTEXITCODE" }
-          Write-Output 'NATIVE_WINGET_INSTALL=PASS'
-          if ($env:APP -eq 'FotoSfoltimento') {
-            $exe=Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Filter FotoSfoltimento.exe -Recurse -File | Select-Object -First 1
-            if (-not $exe) { throw 'WinGet installed portable executable not found' }
-            $report=Join-Path $env:QA_ROOT 'winget-selftest.json'
-            $p=Start-Process $exe.FullName -ArgumentList @('--self-test', ('"'+$report+'"')) -PassThru
-            if (-not $p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'Self-test timeout' }
-            if ($p.ExitCode -ne 0 -or -not (Test-Path $report)) { throw 'Self-test failed' }
-            Get-Content $report
-            "FOTO_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
-          } else {
-            $installDir=Join-Path $env:LOCALAPPDATA 'Programs\PDFPulito'
-            $reg='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PDFPulito'
-            if ((Get-ItemProperty $reg).DisplayVersion -ne '1.1.0' -or -not (Test-Path (Join-Path $installDir 'PDFPulito.exe'))) { throw 'Installed version invalid' }
-            Set-Content (Join-Path $installDir 'qa-document.txt') 'test document'
+          # These changes are confined to the ephemeral runner. Do not query or accept Store agreements.
+          $sources=winget source list
+          $sources
+          if ($sources -match 'msstore') {
+            winget source remove --name msstore --disable-interactivity
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot remove optional Store source on disposable runner' }
           }
-          Write-Output 'NATIVE_INSTALLED_FILES=PASS'
-      - name: Uninstall without Microsoft Store and verify cleanup
+          whoami
+          Write-Output "Runner Windows build: $([Environment]::OSVersion.Version)"
+      - name: Native WinGet install with bounded diagnostics
+        id: install
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $out=Join-Path $env:QA_ROOT 'install.stdout'
+          $err=Join-Path $env:QA_ROOT 'install.stderr'
+          $args=@('install','--manifest',('"'+$env:MANIFEST+'"'),'--silent','--accept-package-agreements','--disable-interactivity','--verbose-logs')
+          $p=Start-Process (Get-Command winget.exe).Source -ArgumentList $args -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
+          for ($i=0; $i -lt 12 -and -not $p.HasExited; $i++) {
+            Start-Sleep 10
+            Write-Output "Install elapsed: $(($i+1)*10) seconds"
+            Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'winget|PDFPulito.*Setup|FotoSfoltimento|^ns[a-z0-9]+\.tmp$' } | Select-Object Name,ProcessId,ParentProcessId,CommandLine | Format-List
+            if (Test-Path $out) { Get-Content $out -Tail 10 }
+            if (Test-Path $err) { Get-Content $err -Tail 10 }
+          }
+          if (-not $p.HasExited) {
+            Write-Output 'NATIVE_INSTALL_TIMEOUT'
+            Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $p.Id } | Select-Object Name,ProcessId,ParentProcessId,CommandLine | Format-List
+            taskkill /PID $p.Id /T /F
+            throw 'Native installation exceeded 120 seconds'
+          }
+          $p.WaitForExit()
+          Get-Content $out -Tail 40
+          Get-Content $err -Tail 40
+          if ($p.ExitCode -ne 0) { throw "Native install exit $($p.ExitCode)" }
+          Write-Output 'NATIVE_WINGET_INSTALL=PASS'
+      - name: Verify installed package and test actual software
+        id: verify
         timeout-minutes: 3
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          winget uninstall --id ('PietroMorena.'+$env:APP) --exact --source winget --silent --disable-interactivity
-          if ($LASTEXITCODE -ne 0) {
-            winget uninstall --name $env:APP --exact --source winget --silent --disable-interactivity
-          }
-          if ($LASTEXITCODE -ne 0) {
-            # Only this disposable GitHub runner: omit the optional Store source and use the exact local manifest.
-            winget source remove --name msstore --disable-interactivity
-            if ($LASTEXITCODE -ne 0) { throw "Could not omit unavailable Store source: $LASTEXITCODE" }
-            winget uninstall --manifest $env:MANIFEST --silent --disable-interactivity
-          }
-          if ($LASTEXITCODE -ne 0) { throw "Native uninstall exit $LASTEXITCODE" }
           if ($env:APP -eq 'FotoSfoltimento') {
-            if (Test-Path $env:FOTO_EXE) { throw 'Portable executable remains' }
+            $roots=@((Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages'),(Join-Path $env:ProgramFiles 'WinGet\Packages'))
+            $candidates=@()
+            foreach ($root in $roots) {
+              if (Test-Path $root) {
+                Get-ChildItem -LiteralPath $root -Directory | Select-Object -ExpandProperty FullName
+                foreach ($d in (Get-ChildItem -LiteralPath $root -Directory | Where-Object Name -like '*PietroMorena.FotoSfoltimento*')) {
+                  $candidates+=Get-ChildItem -LiteralPath $d.FullName -Recurse -File -Filter FotoSfoltimento.exe
+                }
+              }
+            }
+            if ($candidates.Count -ne 1) { throw "Expected one portable exe, found $($candidates.Count)" }
+            $exe=$candidates[0]
+            "FOTO_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+            Write-Output "Verified installed executable: $($exe.FullName)"
+            Write-Output 'NATIVE_INSTALLED_FILES=PASS'
+            $report=Join-Path $env:QA_ROOT 'winget-selftest.json'
+            $out=Join-Path $env:QA_ROOT 'foto.stdout'
+            $err=Join-Path $env:QA_ROOT 'foto.stderr'
+            $p=Start-Process $exe.FullName -WorkingDirectory $exe.DirectoryName -ArgumentList @('--self-test', ('"'+$report+'"')) -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+            if (-not $p.WaitForExit(60000)) { taskkill /PID $p.Id /T /F; throw 'Self-test process timed out' }
+            if ($p.ExitCode -ne 0 -or -not (Test-Path $report)) { throw "Self-test failed: $($p.ExitCode)" }
+            Get-Content $report
+            Write-Output 'NATIVE_FOTO_SELFTEST=PASS'
+          } else {
+            $dir=Join-Path $env:LOCALAPPDATA 'Programs\PDFPulito'
+            $reg='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PDFPulito'
+            if ((Get-ItemProperty $reg).DisplayVersion -ne '1.1.0' -or -not (Test-Path (Join-Path $dir 'PDFPulito.exe'))) { throw 'Installed version invalid' }
+            Set-Content (Join-Path $dir 'qa-document.txt') 'test document'
+            Write-Output 'NATIVE_INSTALLED_FILES=PASS'
+            Push-Location $dir
+            try {
+              & .\python\python.exe -E -s -B diagnostics.py --quick --report (Join-Path $env:QA_ROOT 'diagnostics.json')
+              if ($LASTEXITCODE -ne 0) { throw 'PDF diagnostics failed' }
+            } finally { Pop-Location }
+            Write-Output 'NATIVE_PDF_DIAGNOSTICS=PASS'
+          }
+      - name: Native WinGet uninstall and verify cleanup
+        if: always() && steps.install.outcome == 'success'
+        timeout-minutes: 4
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $out=Join-Path $env:QA_ROOT 'uninstall.stdout'
+          $err=Join-Path $env:QA_ROOT 'uninstall.stderr'
+          $args=@('uninstall','--manifest',('"'+$env:MANIFEST+'"'),'--silent','--disable-interactivity','--verbose-logs')
+          $p=Start-Process (Get-Command winget.exe).Source -ArgumentList $args -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          if (-not $p.WaitForExit(90000)) { taskkill /PID $p.Id /T /F; throw 'Native uninstall timed out' }
+          Get-Content $out -Tail 40
+          Get-Content $err -Tail 40
+          if ($p.ExitCode -ne 0) { throw "Native uninstall exit $($p.ExitCode)" }
+          if ($env:APP -eq 'FotoSfoltimento') {
+            if ($env:FOTO_EXE -and (Test-Path $env:FOTO_EXE)) { throw 'Portable executable remains' }
+            $roots=@((Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages'),(Join-Path $env:ProgramFiles 'WinGet\Packages'))
+            foreach ($root in $roots) {
+              if (Test-Path $root) {
+                foreach ($d in (Get-ChildItem -LiteralPath $root -Directory | Where-Object Name -like '*PietroMorena.FotoSfoltimento*')) {
+                  if (Get-ChildItem -LiteralPath $d.FullName -Recurse -File -Filter FotoSfoltimento.exe) { throw 'Portable executable remains' }
+                }
+              }
+            }
           } else {
             $dir=Join-Path $env:LOCALAPPDATA 'Programs\PDFPulito'
             if ((Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PDFPulito') -or (Test-Path (Join-Path $dir 'PDFPulito.exe')) -or -not (Test-Path (Join-Path $dir 'qa-document.txt'))) { throw 'Uninstall validation failed' }
           }
           Write-Output 'NATIVE_WINGET_UNINSTALL=PASS'
+      - name: Print scoped WinGet diagnostic logs
+        if: always()
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $roots=@((Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir'),(Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\DiagOutputDir'))
+          foreach ($root in $roots) {
+            if (Test-Path $root) {
+              foreach ($log in (Get-ChildItem -LiteralPath $root -Filter '*.log' -File | Sort-Object LastWriteTime -Descending | Select-Object -First 4)) {
+                Write-Output "WinGet log: $($log.Name)"
+                Get-Content $log.FullName -Tail 65
+              }
+            }
+          }
